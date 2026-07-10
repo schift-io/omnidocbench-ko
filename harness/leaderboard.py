@@ -15,8 +15,8 @@ def row(label, t):
     g = t["n_gt"] or 1
     gns = t.get("gns")
     if gns is None:
-        gns = (t["exact"] * W["exact"] + t["corrupt"] * W["corrupt"]
-               + t["missed"] * W["missed"] + t["halluc"] * W["halluc"]) / g
+        gns = max((t["exact"] * W["exact"] + t["corrupt"] * W["corrupt"]
+                   + t["missed"] * W["missed"] + t["halluc"] * W["halluc"]) / g, -1.0)
     return (label, gns, t["exact"] / g, t["corrupt"] / g, t["missed"] / g,
             t["halluc"] / max(t["n_pred"], 1), t["n_gt"])
 
@@ -35,7 +35,7 @@ def main():
     print("|---|---|---|---|---|---|")
     for label, gns, nem, cor, mis, hal, n in rows:
         print(f"| {label} | **{gns:+.3f}** | {nem:.3f} | {cor:.1%} | {mis:.1%} | {hal:.1%} |")
-    print(f"\n(GT 숫자 {rows[0][6]:,}개 · GNS-v1 가중 exact +1 / 오독 −2 / 누락 −1 / 환각 −5 · 만점 1.0)")
+    print(f"\n(GT 숫자 {rows[0][6]:,}개 · GNS-v1 가중 exact +1 / 오독 −2 / 누락 −1 / 환각 −5 · 범위 [−1,+1], 바닥 −1)")
 
 
 if __name__ == "__main__":

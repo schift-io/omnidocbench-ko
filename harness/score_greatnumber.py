@@ -16,7 +16,7 @@ CER 1%는 숫자 한 자리 오류(₩1,234,567→₩1,234,467)를 못 잡는다
 
 GNS(Great Number Score) = (exact·W_EXACT + corrupt·W_CORRUPT + missed·W_MISS + halluc·W_HALLUC) / n_gt
   디폴트 W: exact +1 / corrupt −2(틀린 숫자를 자신있게 내놓음) / missed −1 / halluc −5(없는 숫자 창조).
-  만점 1.0. hallucination이 지배 페널티 — "빈칸에 숫자 지어내는" 엔진은 음수로 떨어진다.
+  범위 [−1.0, +1.0] (바닥 −1 = 완전 실패). hallucination이 지배 페널티 — "빈칸에 숫자 지어내는" 엔진은 음수로 떨어진다.
 """
 import argparse, collections, json, os, re, sys
 
@@ -196,8 +196,9 @@ def _ser(agg):
 
 def gns(agg):
     g = agg["n_gt"] or 1
-    return (agg["exact"] * W["exact"] + agg["corrupt"] * W["corrupt"]
-            + agg["missed"] * W["missed"] + agg["halluc"] * W["halluc"]) / g
+    raw = (agg["exact"] * W["exact"] + agg["corrupt"] * W["corrupt"]
+           + agg["missed"] * W["missed"] + agg["halluc"] * W["halluc"]) / g
+    return max(raw, -1.0)  # GNS-v1: 바닥 −1.0 (완전 실패). 환각 폭주 시 발산 방지
 
 
 def load_preds(path):
