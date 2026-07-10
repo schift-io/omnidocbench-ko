@@ -14,9 +14,14 @@ CER 1%는 숫자 한 자리 오류(₩1,234,567→₩1,234,467)를 못 잡는다
   → GT 잔여=missed, pred 잔여=hallucinated.
 오류 분류: digit substitution(자릿수 유지 치환), magnitude(자리 추가/누락=자릿수 변화), decimal(소수점 이동/유실).
 
-GNS(Great Number Score) = (exact·W_EXACT + corrupt·W_CORRUPT + missed·W_MISS + halluc·W_HALLUC) / n_gt
-  디폴트 W: exact +1 / corrupt −2(틀린 숫자를 자신있게 내놓음) / missed −1 / halluc −5(없는 숫자 창조).
+GNS(Great Number Score) = (exact·W_EXACT + substitution·W_SUB + (magnitude+decimal)·W_MAG
+                           + missed·W_MISS + halluc·W_HALLUC) / n_gt
+  W: exact +1 / substitution −1(자릿값만 틀림, 저위험) / magnitude·decimal −3(자릿수·소수점 이동,
+     보통 10^n배 값 오차 — 편집거리는 같아도 회계적 위험은 치환보다 훨씬 큼) / missed −1 / halluc −5(없는 숫자 창조).
   범위 [−1.0, +1.0] (바닥 −1 = 완전 실패). hallucination이 지배 페널티 — "빈칸에 숫자 지어내는" 엔진은 음수로 떨어진다.
+  (2026-07-10 severity-weighted 개정: 이전엔 corrupt 전체를 −2로 균일 처벌 — 82,000,000→8,200,000처럼
+  0 하나 빠져 10배 값이 뒤집히는 오류와 1,234,567→1,234,467 같은 끝자리 오독이 같은 벌점을 받는 결함이 있었음.
+  classify()가 이미 계산하던 substitution/magnitude/decimal 분류를 벌점에 반영.)
 """
 import argparse, collections, json, os, re, sys
 
@@ -185,7 +190,8 @@ def _new_agg():
             "cat_gt": collections.Counter(), "cat_exact": collections.Counter()}
 
 
-W = {"exact": 1.0, "corrupt": -2.0, "missed": -1.0, "halluc": -5.0}
+W = {"exact": 1.0, "substitution": -1.0, "magnitude": -3.0, "decimal": -3.0,
+     "missed": -1.0, "halluc": -5.0}
 
 
 def _ser(agg):
@@ -196,9 +202,12 @@ def _ser(agg):
 
 def gns(agg):
     g = agg["n_gt"] or 1
-    raw = (agg["exact"] * W["exact"] + agg["corrupt"] * W["corrupt"]
+    k = agg.get("kinds") or {}
+    raw = (agg["exact"] * W["exact"]
+           + k.get("substitution", 0) * W["substitution"]
+           + (k.get("magnitude", 0) + k.get("decimal", 0)) * W["magnitude"]
            + agg["missed"] * W["missed"] + agg["halluc"] * W["halluc"]) / g
-    return max(raw, -1.0)  # GNS-v1: 바닥 −1.0 (완전 실패). 환각 폭주 시 발산 방지
+    return max(raw, -1.0)  # 바닥 −1.0 (완전 실패). 환각 폭주 시 발산 방지
 
 
 def load_preds(path):

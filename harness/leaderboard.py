@@ -8,14 +8,18 @@
 """
 import json, sys
 
-W = {"exact": 1.0, "corrupt": -2.0, "missed": -1.0, "halluc": -5.0}
+W = {"exact": 1.0, "substitution": -1.0, "magnitude": -3.0, "decimal": -3.0,
+     "missed": -1.0, "halluc": -5.0}
 
 
 def row(label, t):
     g = t["n_gt"] or 1
     gns = t.get("gns")
     if gns is None:
-        gns = max((t["exact"] * W["exact"] + t["corrupt"] * W["corrupt"]
+        k = t.get("kinds") or {}
+        gns = max((t["exact"] * W["exact"]
+                   + k.get("substitution", 0) * W["substitution"]
+                   + (k.get("magnitude", 0) + k.get("decimal", 0)) * W["magnitude"]
                    + t["missed"] * W["missed"] + t["halluc"] * W["halluc"]) / g, -1.0)
     return (label, gns, t["exact"] / g, t["corrupt"] / g, t["missed"] / g,
             t["halluc"] / max(t["n_pred"], 1), t["n_gt"])
@@ -35,7 +39,7 @@ def main():
     print("|---|---|---|---|---|---|")
     for label, gns, nem, cor, mis, hal, n in rows:
         print(f"| {label} | **{gns:+.3f}** | {nem:.3f} | {cor:.1%} | {mis:.1%} | {hal:.1%} |")
-    print(f"\n(GT 숫자 {rows[0][6]:,}개 · GNS-v1 가중 exact +1 / 오독 −2 / 누락 −1 / 환각 −5 · 범위 [−1,+1], 바닥 −1)")
+    print(f"\n(GT 숫자 {rows[0][6]:,}개 · GNS 가중 exact +1 / 치환 −1 / 자릿수·소수점이동 −3 / 누락 −1 / 환각 −5 · 범위 [−1,+1], 바닥 −1)")
 
 
 if __name__ == "__main__":
