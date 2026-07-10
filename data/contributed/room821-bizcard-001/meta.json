@@ -1,0 +1,9 @@
+{
+ "source": "실물 명함 촬영 (본인 소유, 공개 동의)",
+ "license": "CC-BY-4.0",
+ "consent": true,
+ "pii_masked": false,
+ "pii_note": "카드 소유자 본인이 공개 정보(공식 연락처)로 기여",
+ "categories": ["phone", "integer"],
+ "difficulty": "사선 촬영 + 약한 반사광, 실물 카드"
+}
