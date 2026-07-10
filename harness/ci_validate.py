@@ -16,7 +16,7 @@ from score_greatnumber import extract  # noqa: E402
 
 VALID_CATS = {"phone", "biznum", "currency", "decimal", "integer", "date",
               "table_komerge", "table_jp", "table_en", "all"}
-VALID_LIC = {"CC-BY-4.0", "CC0-1.0"}
+VALID_LIC = {"CC-BY-4.0", "CC0-1.0", "public-disclosure"}
 _RRN = re.compile(r"(?<!\d)\d{6}\s?-\s?[1-8]\d{6}(?!\d)")   # 주민/외국인등록번호
 _CARD = re.compile(r"(?<!\d)(?:\d[ -]?){15}\d(?!\d)")
 

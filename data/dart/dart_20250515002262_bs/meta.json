@@ -1,0 +1,12 @@
+{
+ "source": "DART 공시 20250515002262 (dart.fss.or.kr, 공공 공시문서)",
+ "license": "public-disclosure",
+ "consent": true,
+ "pii_masked": true,
+ "categories": [
+  "currency",
+  "table_komerge"
+ ],
+ "difficulty": "실제 재무제표 표 (XBRL)",
+ "license_note": "DART 전자공시 원문(자본시장법상 공중열람). 표 렌더링은 본 repo 재구성, 수치=공시 사실정보"
+}
