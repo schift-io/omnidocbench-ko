@@ -33,12 +33,16 @@ python harness/score_greatnumber.py --gt-jsonl gt.jsonl --pred-jsonl preds.jsonl
 # preds.jsonl: {"id", "doclang"|"pred_raw"|"text"}
 ```
 
-## 데이터: hidden split + 공개 기여 트랙
+## 데이터: seed + hidden split + 공개 기여 트랙
 
-이 벤치는 두 층으로 운영된다:
+1. **Seed (`data/seed/`, 24장)** — 합성 명함(전화·사업자번호)/손익계산서(콤마·괄호음수)/실험표(소수·p값)/마케팅 지표(₩·%·%p). 생성기 공개(`harness/gen_seed.py`) — GT는 생성 시점 확정이라 100% 정확. 바로 돌려볼 수 있다:
 
-1. **Hidden split (비공개)** — 라이선스상 재배포 불가한 소스(AIHub 등)로 구성. 공개 셋에 과적합해도 여기서 걸린다. 리더보드 채점은 hidden split 포함.
-2. **공개 기여 트랙 (이 repo)** — 재배포 가능한 이미지 + GT. **여러분의 기여로 자란다.**
+```bash
+python harness/gen_seed.py --out data/seed   # 재생성 (seed 고정 = 동일 산출)
+```
+
+2. **Hidden split (비공개)** — 라이선스상 재배포 불가한 소스(AIHub 등)로 구성한 실문서 수백 장. 공개 셋에 과적합해도 여기서 걸린다. 리더보드 채점은 hidden split 포함.
+3. **공개 기여 트랙 (`data/contributed/`)** — 재배포 가능한 실문서 이미지 + GT. **여러분의 기여로 자란다.**
 
 ## 🙏 기여: 당신의 "더러운" 문서를 주세요
 

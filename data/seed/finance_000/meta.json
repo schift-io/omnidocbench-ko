@@ -1,0 +1,11 @@
+{
+ "source": "synthetic (harness/gen_seed.py)",
+ "license": "CC-BY-4.0",
+ "consent": true,
+ "pii_masked": true,
+ "categories": [
+  "currency"
+ ],
+ "difficulty": "clean-synthetic",
+ "generator_seed": 20260710
+}
