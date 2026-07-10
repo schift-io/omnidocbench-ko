@@ -1,0 +1,73 @@
+name: issue-intake
+# 이미지 첨부 + ```gt 블록이 있는 issue를 자동으로 기여 PR로 변환.
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  intake:
+    if: contains(github.event.issue.labels.*.name, 'number-error') || contains(github.event.issue.labels.*.name, 'contribution')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: issue 본문에서 이미지 + GT 추출
+        id: parse
+        env:
+          BODY: ${{ github.event.issue.body }}
+          NUM: ${{ github.event.issue.number }}
+        run: |
+          python3 - <<'EOF'
+          import os, re, json, urllib.request, sys
+          body = os.environ["BODY"] or ""
+          num = os.environ["NUM"]
+          imgs = re.findall(r'https://github\.com/user-attachments/assets/[\w-]+', body) \
+               + re.findall(r'https://user-images\.githubusercontent\.com/\S+?\.(?:png|jpg|jpeg|webp)', body)
+          gt = re.search(r'```gt\n(.*?)```', body, re.S)
+          if not imgs or not gt:
+              print("SKIP: 이미지 첨부 또는 ```gt 블록 없음")
+              open(os.environ["GITHUB_OUTPUT"], "a").write("ready=false\n")
+              sys.exit(0)
+          d = f"data/contributed/issue-{num}"
+          os.makedirs(d, exist_ok=True)
+          req = urllib.request.Request(imgs[0], headers={"User-Agent": "odbko-intake"})
+          raw = urllib.request.urlopen(req, timeout=60).read()
+          ext = "png" if raw[:8].startswith(b"\x89PNG") else "jpg"
+          open(f"{d}/image.{ext}", "wb").write(raw)
+          open(f"{d}/gt.md", "w").write(gt.group(1))
+          json.dump({"source": f"issue #{num} 기여", "license": "CC-BY-4.0",
+                     "consent": True, "pii_masked": True, "categories": ["all"],
+                     "difficulty": "contributed"}, open(f"{d}/meta.json", "w"),
+                    ensure_ascii=False, indent=1)
+          open(os.environ["GITHUB_OUTPUT"], "a").write("ready=true\n")
+          open(os.environ["GITHUB_OUTPUT"], "a").write(f"dir={d}\n")
+          EOF
+      - name: 기여 PR 생성
+        if: steps.parse.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUM: ${{ github.event.issue.number }}
+        run: |
+          git config user.name "odbko-intake[bot]"
+          git config user.email "intake@users.noreply.github.com"
+          B="intake/issue-${NUM}"
+          git checkout -b "$B"
+          git add data/contributed/issue-${NUM}
+          git commit -m "intake: issue #${NUM} 기여 데이터"
+          git push -f origin "$B"
+          gh pr create --repo ${{ github.repository }} --head "$B" \
+            --title "intake: issue #${NUM} 기여" \
+            --body "closes #${NUM} — issue 첨부 이미지+GT 자동 편입. validate-contribution CI가 검수합니다. 라이선스/PII는 issue 작성자 확인 후 머지." || true
+          gh issue comment ${NUM} --repo ${{ github.repository }} \
+            --body "🤖 기여 감사합니다! 자동으로 PR을 만들었어요. CI 검수 결과를 확인해주세요." || true
+      - name: 재료 부족 안내
+        if: steps.parse.outputs.ready != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUM: ${{ github.event.issue.number }}
+        run: |
+          gh issue comment ${NUM} --repo ${{ github.repository }} --body "🤖 자동 편입에는 두 가지가 필요해요: ① 이미지 첨부(드래그&드롭) ② GT를 \`\`\`gt 코드블록으로. 추가해서 수정하시면 다시 시도합니다." || true

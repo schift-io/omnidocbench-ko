@@ -1,0 +1,45 @@
+name: validate-contribution
+on:
+  pull_request:
+    paths:
+      - "data/**"
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow
+      - name: 변경된 샘플 디렉토리 검수
+        run: |
+          git fetch origin ${{ github.base_ref }} --depth=1
+          DIRS=$(git diff --name-only origin/${{ github.base_ref }}...HEAD -- data/ \
+            | sed -E 's|^(data/[^/]+/[^/]+)/.*|\1|' | sort -u)
+          echo "changed dirs: $DIRS"
+          if [ -z "$DIRS" ]; then echo "no sample dirs changed" > report.md; exit 0; fi
+          python harness/ci_validate.py $DIRS > report.md || echo "VALIDATE_FAILED=1" >> $GITHUB_ENV
+          cat report.md
+          echo "DIRS=$DIRS" >> $GITHUB_ENV
+      - name: GT 크로스체크 (원본 이미지 vs GT, 독립 엔진 대조)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python harness/verify_gt.py $DIRS >> report.md || true
+          cat report.md
+      - name: PR에 리포트 코멘트
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f report.md ] && gh pr comment ${{ github.event.pull_request.number }} \
+            --repo ${{ github.repository }} --body-file report.md || true
+      - name: 하드 실패 시 red
+        run: |
+          [ "${VALIDATE_FAILED}" = "1" ] && exit 1 || exit 0
