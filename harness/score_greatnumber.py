@@ -188,6 +188,12 @@ def _new_agg():
 W = {"exact": 1.0, "corrupt": -2.0, "missed": -1.0, "halluc": -5.0}
 
 
+def _ser(agg):
+    return {k: ({"→".join(map(str, kk)) if isinstance(kk, tuple) else kk: vv
+                 for kk, vv in v.items()} if isinstance(v, collections.Counter) else v)
+            for k, v in agg.items() if k != "corrupt_pairs"}
+
+
 def gns(agg):
     g = agg["n_gt"] or 1
     return (agg["exact"] * W["exact"] + agg["corrupt"] * W["corrupt"]
@@ -271,8 +277,7 @@ def main():
             if cc and cc.get("cell_gt"):
                 print(f"   [dclg-cell] numeric cells {cc['cell_exact']}/{cc['cell_gt']} "
                       f"cellNEM {cc['cell_exact']/cc['cell_gt']:.4f} (pred {cc['cell_pred']})")
-            results[cat] = {k: (dict(v) if isinstance(v, collections.Counter) else v)
-                            for k, v in agg.items() if k != "corrupt_pairs"}
+            results[cat] = _ser(agg)
             results[cat]["gns"] = gns(agg)
             if cc:
                 results[cat]["cells"] = dict(cc)
@@ -280,8 +285,7 @@ def main():
         if cell_tot.get("cell_gt"):
             print(f"   [dclg-cell] numeric cells {cell_tot['cell_exact']}/{cell_tot['cell_gt']} "
                   f"cellNEM {cell_tot['cell_exact']/cell_tot['cell_gt']:.4f} (pred {cell_tot['cell_pred']})")
-        results["TOTAL"] = {k: (dict(v) if isinstance(v, collections.Counter) else v)
-                            for k, v in total.items() if k != "corrupt_pairs"}
+        results["TOTAL"] = _ser(total)
         results["TOTAL"]["gns"] = gns(total)
     else:
         total = _new_agg()
@@ -301,12 +305,10 @@ def main():
             worst.sort(key=lambda w: -len(w[1]))
             report(track, agg, worst)
             _merge(total, agg)
-            results[track] = {k: (dict(v) if isinstance(v, collections.Counter) else v)
-                              for k, v in agg.items() if k != "corrupt_pairs"}
+            results[track] = _ser(agg)
             results[track]["gns"] = gns(agg)
         report("TOTAL", total, [])
-        results["TOTAL"] = {k: (dict(v) if isinstance(v, collections.Counter) else v)
-                            for k, v in total.items() if k != "corrupt_pairs"}
+        results["TOTAL"] = _ser(total)
     if a.json_out:
         json.dump(results, open(a.json_out, "w"), ensure_ascii=False)
         print("SAVED", a.json_out)
